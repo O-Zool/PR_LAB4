@@ -1,5 +1,9 @@
 from GaussianFilter import *
 import numpy as np
+
+def wrap_angle(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
+
 class EKF(GaussianFilter):
     """
     Extended Kalman Filter class. Implements the :class:`GaussianFilter` interface for the particular case of the Extended Kalman Filter.
@@ -124,6 +128,10 @@ class EKF(GaussianFilter):
 
         # 1. Innovation (residual) between actual measurement and expected measurement: yk = zk - h(xk_bar)
         yk = self.zk - self.h(self.xk_bar)
+
+        if self.zm_available:
+            yk[0, 0] = wrap_angle(yk[0, 0])  # Wrap the angle innovation to [-pi, pi]
+
         
         # 2. Innovation covariance: Sk = Hk * Pk_bar * Hk^T + Vk * Rk * Vk^T
         Sk = Hk @ self.Pk_bar @ Hk.T + Vk @ self.Rk @ Vk.T
@@ -133,7 +141,7 @@ class EKF(GaussianFilter):
         
         # 4. Update state mean: xk = xk_bar + Kk * yk
         xk = xk_bar + Kk @ yk
-        
+        xk[2, 0] = wrap_angle(xk[2, 0])  # Wrap the angle state to [-pi, pi]
         # 5. Update covariance matrix: Pk = (I - Kk * Hk) * Pk_bar
         I = np.eye(self.Pk_bar.shape[0])
         Pk = (I - Kk @ Hk) @ Pk_bar

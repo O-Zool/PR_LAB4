@@ -52,7 +52,7 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
     def Jfw(self, xk_1):
         # TODO: To be completed by the student (Done)
 
-        J =  Pose3D (xk_1). J_1oplus(self.uk)  # Jacobian of the motion model w.r.t the input/noise uk
+        J =  Pose3D(xk_1).J_2oplus()  # Jacobian of the motion model w.r.t the input/noise uk
         return J
 
     def h(self, xk):  #:hm(self, xk):

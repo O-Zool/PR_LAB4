@@ -43,6 +43,7 @@ class FEKFMBL(GFLocalization, MapFeature):
         self.plt_zf_ellipse = []
         self.plt_zf_line = []
         self.plt_samples = []
+        self.zm_available = False  # Flag to indicate if measurements are available
 
     def h(self, xk):  # overloaded to stack measurements and feature observations
         """
@@ -65,11 +66,11 @@ class FEKFMBL(GFLocalization, MapFeature):
         """
 
         # TODO: To be completed by the student (DONE)
-        hm = self.hm(xk)
-        hf = self.hf(xk)
+        hm = self.hm(xk) if self.zm_available else None
+        hf = self.hf(xk) if len(self.H) > 0 else None 
 
         if hm is None and hf is None:
-            return None
+            return np.zeros((0, 1))
         elif hm is None:
             h_mf = hf
         elif hf is None:
@@ -225,6 +226,7 @@ class FEKFMBL(GFLocalization, MapFeature):
         self.Pk_bar= Pk_bar
         # Get Measurement
         zm, Rm, Hm, Vm = self.GetMeasurements()
+        self.zm_available = zm is not None and zm.shape[0] > 0
         # Get Features 
         zf, Rf = self.GetFeatures()
         # Data Association
@@ -234,12 +236,14 @@ class FEKFMBL(GFLocalization, MapFeature):
         #Stach Measurement and feature
         zk, Rk, Hk, Vk, self.znp, self.Rnp = self.StackMeasurementsAndFeatures(zm, Rm, Hm, Vm, zf, Rf, self.H)
         #EKF Update step 
-
-        if zk.shape[0] > 0:
-            xk, Pk = self.Update(zk, Rk, xk_bar, Pk_bar, Hk, Vk)
-        else:
+        if zk is None or Rk is None or Hk is None or Vk is None:
             xk, Pk = xk_bar, Pk_bar
-
+        else:
+            if zk.shape[0] > 0:
+                xk, Pk = self.Update(zk, Rk, xk_bar, Pk_bar, Hk, Vk)
+            else:
+                xk, Pk = xk_bar, Pk_bar
+        self.xk, self.Pk = xk, Pk
         self.PlotUncertainty(zf, Rf)
         self.Log(self.robot.xsk, xk, Pk, xk_bar, zk)
 
@@ -349,8 +353,8 @@ class FEKFMBL(GFLocalization, MapFeature):
         :param Rf: covariance matrix of the feature observations
         """
 
-        zf=BlockArray(zf,self.zfi_dim)
-        Rf=BlockArray(Rf,self.zfi_dim)
+        zf=BlockArray(np.vstack(zf),self.zfi_dim)
+        Rf=BlockArray(scipy.linalg.block_diag(*Rf),self.zfi_dim)
 
         if zf is not None:
             # Remove previous feature observation ellipses
@@ -378,7 +382,6 @@ class FEKFMBL(GFLocalization, MapFeature):
                                  [self.robot.xsk[1], NxF_Plot[1]], color+'-.')
             self.plt_zf_ellipse.append(plt_ellipse)
             self.plt_zf_line.append(plt_line)
-            for j in range(len(self.M)): print("M[",j,"]=", self.M[j].ToCartesian().T)
 
     def PlotExpectedFeaturesObservationsUncertainty(self):
         """
@@ -399,7 +402,6 @@ class FEKFMBL(GFLocalization, MapFeature):
             Jv = self.Jgv(self.xk, h_Fj)
 
             NP_Fj = Jx @ self.Pk @ Jx.T + Jv @ P_h_Fj @ Jv.T # expected feature observation covariance in the N-Frame in storage representation
-            NP_Fj = Jv @ P_h_Fj @ Jv.T  # expected feature observation covariance in the N-Frame in storage representation
 
             ellipse = GetEllipse(Nhx_Fj.ToCartesian(), Nhx_Fj.J_2c() @ NP_Fj @ Nhx_Fj.J_2c().T)
             plt_ellipse, = plt.plot(ellipse[0], ellipse[1], 'black')  # plot it
@@ -432,9 +434,11 @@ class FEKFMBL(GFLocalization, MapFeature):
         :param zf: vector of feature observations
         :param Rf: covariance matrix of the feature observations
         """
-        if self.k % self.robot.visualizationInterval == 0:
+        has_features = zf is not None and len(zf) > 0
+        if self.k % self.robot.visualizationInterval == 0 or has_features:
             self.PlotRobotUncertainty()
-            self.PlotFeatureObservationUncertainty(zf, Rf,'b')
+            if has_features:
+                self.PlotFeatureObservationUncertainty(zf, Rf, 'b')
             self.PlotExpectedFeaturesObservationsUncertainty()
 
     def GetRobotPose(self, xk):
