@@ -4,7 +4,7 @@ from Pose import *
 import scipy
 from roboticstoolbox.mobile.Animations import *
 import numpy as np
-
+from MapFeature import CartesianFeature
 
 class DifferentialDriveSimulatedRobot(SimulatedRobot):
     """
@@ -43,7 +43,7 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
 
         * **zsk** : Object attribute containing :math:`z_{s_k}=[n_L~n_R]^T` observation vector containing number of pulses read from the left and right wheel encoders.
         * **Rsk** : Object attribute containing :math:`R_{s_k}=diag(\\sigma_L^2,\\sigma_R^2)` covariance matrix of the noise of the read pulses`.
-        * **wheelBase** : Object attribute containing the distance between the wheels of the robot (:math:`w=0.5` m)
+        * **wheelBase** : Object attribute containing thereturn self.xk_bar distance between the wheels of the robot (:math:`w=0.5` m)
         * **wheelRadius** : Object attribute containing the radius of the wheels of the robot (:math:`R=0.1` m)
         * **pulses_x_wheelTurn** : Object attribute containing the number of pulses per wheel turn (:math:`pulseXwheelTurn=1024` pulses)
         * **Polar2D_max_range** : Object attribute containing the maximum Polar2D range (:math:`Polar2D_max_range=50` m) at which the robot can detect features.
@@ -74,7 +74,7 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
         self.xy_feature_reading_frequency = 50  # frequency of XY feature readings
         self.xy_max_range = 50  # maximum XY range, used to simulate the field of view
 
-        self.yaw_reading_frequency = 10  # frequency of Yasw readings
+        self.yaw_reading_frequency = 1  # frequency of Yasw readings
         self.v_yaw_std = np.deg2rad(5)  # std deviation of simulated heading noise
 
     def fs(self, xsk_1, usk):  # input velocity motion model with velocity noise
@@ -107,10 +107,32 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
         :return: current robot state :math:`x_{s_k}`
         """
 
-        # TODO: to be completed by the student
+        etask_1 = xsk_1[0:3]  # previous robot pose
+        nuask_1 = xsk_1[3:6]  # previous robot velocity
 
-        pass
+        xsk = np.zeros((6, 1))  # current robot state
+        wsk = np.random.multivariate_normal(np.zeros((3,)), self.Qsk).reshape((3, 1))  # motion model noise
+        K = np.diag(np.array([0.5, 0.5, 0.5]))  # velocity gain matrix
 
+        xsk[0:3] = Pose3D(etask_1).oplus(Pose3D(nuask_1 * self.dt + 0.5 * wsk * self.dt ** 2))
+        usk_3 = np.array([[usk[0, 0]], [0.0], [usk[1, 0]]])  # input to the motion model in the robot B-Frame
+        xsk[3:6] = nuask_1 + K @ (usk_3 - nuask_1) + wsk * self.dt  # current robot velocity
+
+        self.xsk = xsk
+        self.xsk_1 = xsk_1
+        self.usk = usk
+
+        if self.k % self.visualizationInterval == 0:
+                self.PlotRobot()
+                self.xTraj.append(self.xsk[0, 0])
+                self.yTraj.append(self.xsk[1, 0])
+                self.trajectory.pop(0).remove()
+                self.trajectory = plt.plot(self.xTraj, self.yTraj, marker='.', color='orange', markersize=1)
+
+        self.k += 1
+        
+        return self.xsk
+    
     def ReadEncoders(self):
         """ Simulates the robot measurements of the left and right wheel encoders.
 
@@ -119,24 +141,62 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
         :return zsk,Rsk: :math:`zk=[n_L~n_R]^T` observation vector containing number of pulses read from the left and right wheel encoders. :math:`R_{s_k}=diag(\\sigma_L^2,\\sigma_R^2)` covariance matrix of the read pulses.
         """
 
-        # TODO: to be completed by the student
+        u, r = self.xsk_1[3, 0], self.xsk_1[5, 0] 
+        dL = (u - r * self.wheelBase / 2) * self.dt  # distance traveled by the left wheel
+        dR = (u + r * self.wheelBase / 2) * self.dt  # distance traveled by the right wheel
+        pulses = np.array([[dL / (2 * np.pi * self.wheelRadius) * self.pulse_x_wheelTurns],
+                           [dR / (2 * np.pi * self.wheelRadius) * self.pulse_x_wheelTurns]])  # number of pulses read from the left and right wheel encoders
+        Rk = self.Re  # covariance of the encoder readings
+        zk = np.round(pulses + np.random.multivariate_normal(np.zeros(2), Rk).reshape((2,1))) # simulate the encoder readings
 
-        pass
+        return zk, Rk
 
     def ReadCompass(self):
         """ Simulates the compass reading of the robot.
 
         :return: yaw and the covariance of its noise *R_yaw*
         """
+        if self.k % self.yaw_reading_frequency == 0:
+            yaw = self.xsk[2, 0] + np.random.normal(0, self.v_yaw_std)  # compass reading
+            zk = np.array([[yaw]])
+            Rk = np.array([[self.v_yaw_std ** 2]])
+        else:
+            zk = None
+            Rk = None
+        return zk, Rk
 
-        # TODO: to be completed by the student
+        yaw = self.xsk + np.random.normal(0, self.v_yaw_std)  # compass reading
+        yaw = self.xsk[2, 0] + np.random(0, self.v_yaw_std)   #compass reading 
+        R_yaw = self.v_yaw_std ** 2  # covariance of the compass
+        return yaw, R_yaw
 
-        pass
+    def ReadXYFeatures(self):
+        """ Simulates 2D Cartesian feature readings in the robot B-Frame.
+        :return zf, Rf: list of 2D Cartesian feature observations and list of 2x2 covariances
+        """
+        zf = []
+        Rf = []
+
+        if self.k % self.xy_feature_reading_frequency == 0:
+            NxB = Pose3D(self.xsk[0:3])
+            Rfi = np.diag(np.array([0.5 ** 2, 0.5 ** 2]))  # covariance of a single XY feature observation
+
+            for i in range(self.nf):
+                NxFi = CartesianFeature(self.M[i])
+                BxFi = NxFi.boxplus(NxB.ominus())
+
+                if np.linalg.norm(BxFi) <= self.xy_max_range:
+                    noise = np.random.multivariate_normal(np.zeros(2), Rfi).reshape((2, 1))
+                    zf.append(BxFi + noise)
+                    Rf.append(Rfi)
+
+        return zf, Rf
+
 
     def PlotRobot(self):
         """ Updates the plot of the robot at the current pose """
 
         self.vehicleIcon.update([self.xsk[0], self.xsk[1], self.xsk[2]])
         plt.pause(0.0000001)
-        return
-
+        return 
+    

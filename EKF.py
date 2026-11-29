@@ -21,8 +21,11 @@ class EKF(GaussianFilter):
         :param xk_1: previous mean state vector
         :param uk: input vector
         :return xk_bar, Pk_bar: predicted mean state vector and its covariance matrix
+        
         """
-        pass
+    
+        return xk_1, uk  # return the previous state vector as a default implementation
+        
 
     def Jfx(self, xk_1):
         """
@@ -31,7 +34,8 @@ class EKF(GaussianFilter):
         :param xk_1: Linearization point. By default the linearization point is the previous state vector taken from a class attribute.
         :return: Jacobian matrix
         """
-        pass
+        return self.Jfx # return the identity matrix as a default implementation
+        
 
     def Jfw(self, xk_1):
         """
@@ -40,7 +44,8 @@ class EKF(GaussianFilter):
         :param xk_1: Linearization point. By default the linearization point is the previous state vector taken from a class attribute.
         :return: Jacobian matrix
         """
-        pass
+        return self.Jfw # return the identity matrix as a default implementation
+        
 
     def h(self, xk):  # observation model
         """
@@ -56,7 +61,8 @@ class EKF(GaussianFilter):
         :param xk: mean of the predicted state vector. By default it is taken from the class attribute.
         :return: expected observation vector
         """
-        pass
+        return xk, self.uk # return the predicted state vector as a default implementation
+        
 
     def Prediction(self, uk, Qk, xk_1=None, Pk_1=None):
         """
@@ -76,9 +82,22 @@ class EKF(GaussianFilter):
         self.Qk = Qk  # store the input and noise covariance for logging
 
         # KF equations begin here
-        # TODO: To be implemented by the student
+        # TODO: To be implemented by the student (Done)
 
-        return self.xk_bar, self.Pk_bar
+        # Predicat the state means using motion model
+        xk_bar = self.f(self.xk_1, self.uk)
+
+        # Compute Jacobians model
+        F_x = self.Jfx(self.xk_1)
+        F_w = self.Jfw (self.xk_1)
+        
+        # Predict the covariance matrix
+        Pk_bar = F_x @ self.Pk_1 @ F_x.T + F_w @ self.Qk @ F_w.T
+
+        self.xk_bar = xk_bar
+        self.Pk_bar = Pk_bar
+    
+        return xk_bar, Pk_bar
 
     def Update(self, zk, Rk, xk_bar, Pk_bar, Hk, Vk):
         """
@@ -101,6 +120,25 @@ class EKF(GaussianFilter):
 
         # KF equations begin here
 
-        # TODO: To be implemented by the student
+        # TODO: To be implemented by the student (Done)
+
+        # 1. Innovation (residual) between actual measurement and expected measurement: yk = zk - h(xk_bar)
+        yk = self.zk - self.h(self.xk_bar)
+        
+        # 2. Innovation covariance: Sk = Hk * Pk_bar * Hk^T + Vk * Rk * Vk^T
+        Sk = Hk @ self.Pk_bar @ Hk.T + Vk @ self.Rk @ Vk.T
+        
+        # 3. Kalman Gain: Kk = Pk_bar * Hk^T * inv(Sk)
+        Kk = self.Pk_bar @ Hk.T @ np.linalg.inv(Sk)
+        
+        # 4. Update state mean: xk = xk_bar + Kk * yk
+        xk = xk_bar + Kk @ yk
+        
+        # 5. Update covariance matrix: Pk = (I - Kk * Hk) * Pk_bar
+        I = np.eye(self.Pk_bar.shape[0])
+        Pk = (I - Kk @ Hk) @ Pk_bar
+
+        self.xk = xk
+        self.Pk = Pk 
 
         return self.xk, self.Pk

@@ -2,6 +2,8 @@ from GFLocalization import *
 from EKF import *
 from DR_3DOFDifferentialDrive import *
 from DifferentialDriveSimulatedRobot import *
+from Feature import CartesianFeature
+from Pose import Pose3D
 
 class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferentialDrive, EKF):
     """
@@ -33,23 +35,30 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
         super().__init__(index, kSteps, robot, x0, P0, *args)
 
     def f(self, xk_1, uk):
-        # TODO: To be completed by the student
-
-        return xk_bar
+        # TODO: To be completed by the student (Done)
+        self.xk_bar = Pose3D(xk_1).oplus(Pose3D(uk))
+        return self.xk_bar
+        
+        #xk_bar = DR_3DOFDifferentialDrive.Localize(self, xk_1, uk)
+        #return xk_bar
 
     def Jfx(self, xk_1):
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (Done)
+    
 
+        J = Pose3D (xk_1). J_1oplus(self.uk) #Jacobian of the motion model w.r.t the previous state xk_1
         return J
 
     def Jfw(self, xk_1):
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (Done)
 
+        J =  Pose3D (xk_1). J_1oplus(self.uk)  # Jacobian of the motion model w.r.t the input/noise uk
         return J
 
     def h(self, xk):  #:hm(self, xk):
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (Done)
 
+        h = np.array([[xk[2,0]]]) #Adjust index if your state layout differs
         return h  # return the expected observations
 
     def GetInput(self):
@@ -57,7 +66,24 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
 
         :return: uk,Qk
         """
-        # TODO: To be completed by the student
+        zk, Rk = self.robot.ReadEncoders()
+
+        c = (2 * np.pi * self.robot.wheelRadius) / self.robot.pulse_x_wheelTurns
+        dL = zk[0, 0] * c
+        dR = zk[1, 0] * c
+
+        dx = (dL + dR) / 2.0
+        dy = 0.0
+        dtheta = (dR - dL) / self.robot.wheelBase
+
+        uk = Pose3D(np.array([[dx], [dy], [dtheta]]))
+
+        J_enc = np.array([
+            [c / 2.0, c / 2.0],
+            [0.0, 0.0],
+            [-c / self.robot.wheelBase, c / self.robot.wheelBase]
+        ])
+        Qk = J_enc @ Rk @ J_enc.T
 
         return uk, Qk
 
@@ -66,9 +92,21 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
 
         :return: zk, Rk, Hk, Vk
         """
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (Done)
+
+        zk, Rk = self.robot.ReadCompass()
+
+        if zk is not None:
+    
+            Hk = np.array([[0.0, 0.0, 1.0]])
+            Vk = np.array([[1.0]])
+
+        else:
+            Hk = None
+            Vk = None
 
         return zk, Rk, Hk, Vk
+
 
 
 if __name__ == '__main__':

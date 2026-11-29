@@ -23,7 +23,8 @@ class Pose(np.ndarray):
         :param BxC: C-Frame pose expressed in B-Frame coordinates
         :returns: C-Frame pose expressed in A-Frame coordinates
         """
-        pass
+        return AxB, BxC
+        
 
     def J_1oplus(AxB, BxC):
         """
@@ -40,7 +41,8 @@ class Pose(np.ndarray):
         :param BxC: 2nd pose
         :returns: Evaluation of the :math:`J_{1\\oplus}` Jacobian of the pose compounding operation with respect to the first pose (eq. :eq:`eq-J1oplus`)
         """
-        pass
+        return AxB, BxC
+        
 
     def J_2oplus(AxB):
         """
@@ -56,7 +58,8 @@ class Pose(np.ndarray):
 
         :returns: Evaluation of the :math:`J_{2\\oplus}` Jacobian of the pose compounding operation with respect to the second pose (eq. :eq:`eq-J2oplus`)
         """
-        pass
+        return AxB
+        
 
     def ominus(AxB):
         """
@@ -70,7 +73,8 @@ class Pose(np.ndarray):
 
         :returns: A-Frame pose expressed in B-Frame coordinates (eq. :eq:`eq-ominus`)
         """
-        pass
+        return AxB
+        
 
     def J_ominus(AxB):
         """
@@ -85,8 +89,9 @@ class Pose(np.ndarray):
 
         :returns: Evaluation of the :math:`J_{\\ominus}` Jacobian of the inverse pose compounding operation with respect to the pose (eq. :eq:`eq-Jominus3dof`)
         """
+        return AxB
 
-        pass
+        
 
     def boxplus(NxB, BxF):
         """
@@ -136,20 +141,21 @@ class Pose3D(Pose):
     Definition of a robot pose in 3 DOF (x, y, yaw). The class inherits from a ndarray.
     This class extends the ndarray with the :math:`oplus` and :math:`ominus` operators and the corresponding Jacobians.
     """
-    # def __new__(cls, input_array):
-    #     """
-    #     Constructor of the class. It is called when the class is instantiated. It is required to extend the ndarray numpy class.
-    #
-    #     :param input_array: array used to initialize the class
-    #     :returns: the instance of a Pose3D class object
-    #     """
-    #     assert input_array.shape == (3, 1), "mean must be a 3x1 vector"
-    #
-    #     # Input array is an already formed ndarray instance
-    #     # We first cast to be our class type
-    #     obj = np.asarray(input_array).view(cls)
-    #     # Finally, we must return the newly created object:
-    #     return obj
+    def __new__(cls, input_array):
+        """
+        Constructor of the class. It is called when the class is instantiated. It is required to extend the ndarray numpy class.
+   
+        :param input_array: array used to initialize the class
+        :returns: the instance of a Pose3D class object
+        """
+        assert input_array.shape == (3, 1), "mean must be a 3x1 vector"
+   
+        # Input array is an already formed ndarray instance
+        # We first cast to be our class type
+        obj = np.asarray(input_array).view(cls)
+        # Finally, we must return the newly created object:
+        return obj
+    
 
     def __new__(cls, input_array=np.array([[0.0, 0.0, 0.0]]).T):
         """
@@ -190,8 +196,20 @@ class Pose3D(Pose):
         :param BxC: C-Frame pose expressed in B-Frame coordinates
         :returns: C-Frame pose expressed in A-Frame coordinates
         """
-        # TODO: To be completed by the student
-
+        # TODO: To be completed by the student (Done)
+        # Get the cordinates of the first pose AxB
+        Ax = AxB[0, 0]
+        Ay = AxB[1, 0]
+        Apsi = AxB[2, 0]    
+        # get the cordinates of the second pose BxC
+        Bx = BxC[0, 0]
+        By = BxC[1, 0]
+        Bpsi = BxC[2, 0]    
+        # Calculate the compounded pose AxC
+        AxC = np.zeros((3, 1))
+        AxC[0, 0] = Ax + Bx * cos(Apsi) - By * sin(Apsi)
+        AxC[1, 0] = Ay + Bx * sin(Apsi) + By * cos(Apsi)
+        AxC[2, 0] = Apsi + Bpsi 
         return AxC
 
     def J_1oplus(AxB, BxC):
@@ -212,9 +230,25 @@ class Pose3D(Pose):
         :param BxC: 2nd pose
         :returns: Evaluation of the :math:`J_{1\\oplus}` Jacobian of the pose compounding operation with respect to the first pose (eq. :eq:`eq-J1oplus3dof`)
         """
-        # TODO: To be completed by the student
-
-        return J1
+        # TODO: To be completed by the student (Done)
+        # Get the heading angle of the first pose AxB
+        Apsi = AxB[2, 0]
+        # Get the cordinates of the second pose BxC
+        Bx = BxC[0, 0]
+        By = BxC[1, 0]
+        # Calculate the Jacobian J1oplus
+        J1oplus = np.zeros((3, 3))
+        J1oplus[0, 0] = 1
+        J1oplus[0, 1] = 0
+        J1oplus[0, 2] = -Bx * sin(Apsi) - By * cos(Apsi)
+        J1oplus[1, 0] = 0
+        J1oplus[1, 1] = 1
+        J1oplus[1, 2] = Bx * cos(Apsi) - By * sin(Apsi)
+        J1oplus[2, 0] = 0
+        J1oplus[2, 1] = 0
+        J1oplus[2, 2] = 1                   
+        
+        return J1oplus
 
     def J_2oplus(AxB):
         """
@@ -233,9 +267,21 @@ class Pose3D(Pose):
 
         :returns: Evaluation of the :math:`J_{2\\oplus}` Jacobian of the pose compounding operation with respect to the second pose (eq. :eq:`eq-J2oplus3dof`)
         """
-        # TODO: To be completed by the student
-
-        return J2
+        # TODO: To be completed by the student (Done)
+        # Get the heading angle of the first pose AxB
+        Apsi = AxB[2, 0]
+        # Calculate the Jacobian J2oplus
+        J2oplus = np.zeros((3, 3))
+        J2oplus[0, 0] = cos(Apsi)
+        J2oplus[0, 1] = -sin(Apsi)
+        J2oplus[0, 2] = 0
+        J2oplus[1, 0] = sin(Apsi)           
+        J2oplus[1, 1] = cos(Apsi)
+        J2oplus[1, 2] = 0
+        J2oplus[2, 0] = 0
+        J2oplus[2, 1] = 0
+        J2oplus[2, 2] = 1       
+        return J2oplus
 
     def ominus(AxB):
         """
@@ -248,13 +294,22 @@ class Pose3D(Pose):
                 ^Ax_B \\sin(^A\\psi_B) - ^Ay_B \\cos(^A\\psi_B) \\\\
                 -^A\\psi_B
             \\end{bmatrix}
-            :label: eq-ominus3dof
+            :label: eq-ominAus3dof
 
         :returns: A-Frame pose expressed in B-Frame coordinates (eq. :eq:`eq-ominus3dof`)
         """
-        # TODO: To be completed by the student
-
-        return BxA
+        # TODO: To be completed by the student (Done)
+        # Matrix 
+        Ax = AxB[0,0]
+        Ay = AxB[1,0]
+        Apsi = AxB[2,0]
+        c = cos(Apsi)
+        s = sin(Apsi)
+        # Calculate the inverse pose components
+        x_inv = -Ax * c - Ay * s
+        y_inv = Ax * s - Ay * c
+        psi_inv = -Apsi
+        return Pose3D(np.array(([x_inv], [y_inv], [psi_inv])))
 
     def J_ominus(AxB):
         """
@@ -275,4 +330,14 @@ class Pose3D(Pose):
         """
         # TODO: To be completed by the student
 
-        return J
+        x = AxB [0, 0]
+        y = AxB [1, 0]
+        psi = AxB [2, 0]
+
+        Jominus = np.array([
+            [-np.cos(psi), -np.sin(psi), x * np.sin(psi) - y * np.cos(psi)],
+            [ np.sin(psi), -np.cos(psi), x * np.cos(psi) + y * np.sin(psi)],
+            [ 0.0,          0.0,         -1.0]
+        ])
+        return Jominus
+

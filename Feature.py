@@ -3,6 +3,7 @@ from Pose import *
 import numpy as np
 from conversions import *
 
+
 class Feature:
     """
     This class implements the **interface of the pose-feature compounding operation**. This class provides the interface
@@ -128,9 +129,21 @@ class CartesianFeature(Feature,np.ndarray):
         :return: Feature pose in the N-Frame (:math:`^Nx_F`)
         """
 
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student(done)
+        # Pad 2D feature BxF [x, y]^T to 3D pose [x, y, 0]^T so Pose3D.oplus can be used
+        BxF_pose = Pose3D(np.vstack((BxF, [[0.0]])))
+        
+        # Selection matrix F (extracts x and y from the compounded 3-DOF pose)
+        F = np.array([
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0]
+        ])
+        
+        # ^Nx_F = F * (^Nx_B (+) ^Bx_F)
+        NxF = F @ Pose3D(NxB).oplus(BxF_pose)
+        
+        return CartesianFeature(NxF)
 
-        return NxF
 
     def J_1boxplus(BxF, NxB):
         """
@@ -145,9 +158,16 @@ class CartesianFeature(Feature,np.ndarray):
         :return: Jacobian matrix :math:`J_{1\\boxplus}` (eq. :eq:`eq-J1boxplus2DCartesian`) (eq. :eq:`eq-J1boxplus2DCartesian`)
         """
 
-        # TODO: To be completed by the student
-
-        return J
+        # TODO: To be completed by the student (done)
+        # Pad 2D feature BxF [x, y]^T to 3D pose [x, y, 0]^T so Pose3D.oplus can be used
+        BxF_pose = Pose3D(np.vstack((BxF, [[0.0]])))
+        # Selection matrix F (extracts x and y from the compounded 3-DOF pose)
+        F = np.array([
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0]
+        ])
+        J_1boxplus =F @ Pose3D (NxB).J_1oplus(BxF_pose)
+        return J_1boxplus
 
     def J_2boxplus(BxF, NxB):
         """
@@ -162,9 +182,20 @@ class CartesianFeature(Feature,np.ndarray):
         :return: Jacobian matrix :math:`J_{1\\boxplus}` (eq. :eq:`eq-J2boxplus2DCartesian`)
         """
 
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (done)
+        # Pad 2D feature [x, y]^T to 3D pose [x, y, 0]^T
+        BxF_pose = Pose3D(np.vstack((BxF, [[0.0]])))
 
-        return J
+        # Selection matrix F (shape 2x3)
+        F = np.array([
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0]
+        ])
+
+        # J_2boxplus = F * J_2oplus * F^T (shape: 2x2)
+        J_2boxplus = F @ Pose3D(NxB).J_2oplus() @ F.T
+
+        return J_2boxplus
 
     def ToCartesian(self):
         """
@@ -194,13 +225,10 @@ if __name__ == '__main__':
     print("J_1boxplus=", BxF.J_1boxplus(NxB3dof))
     print("J_2boxplus=", BxF.J_2boxplus(NxB3dof))
 
-    NxB4dof=Pose4D(np.array([[5,5,5,np.pi/2]]).T)
-
-    NxF = BxF.boxplus(NxB4dof)
-
-    print("NxF=", NxF.T)
-    print("J_1boxplus=", BxF.J_1boxplus(NxB4dof))
-    print("J_2boxplus=", BxF.J_2boxplus(NxB4dof))
+    #NxB4dof=Pose4D(np.array([[5,5,5,np.pi/2]]).T)
+    #NxF = BxF.boxplus(NxB4dof)
+    #print("NxF=", NxF.T)
+    #print("J_1boxplus=", BxF.J_1boxplus(NxB4dof))
+    #print("J_2boxplus=", BxF.J_2boxplus(NxB4dof))
 
     exit(0)
-

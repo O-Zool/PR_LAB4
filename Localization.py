@@ -42,7 +42,7 @@ class Localization:
 
         :return uk: input variable
         """
-        pass
+        return self.uk
 
 
     def Localize(self, xk_1, uk):
@@ -53,7 +53,8 @@ class Localization:
         :return xk: current robot pose
 
         """
-        pass
+        return self.xk_1, self.uk
+
 
     def LocalizationLoop(self, x0, usk):
         """

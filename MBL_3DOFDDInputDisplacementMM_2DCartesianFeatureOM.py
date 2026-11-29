@@ -13,9 +13,9 @@ class MBL_3DOFDDInputDisplacementMM_2DCartesianFeatureOM(Cartesian2DMapFeature, 
     """
 
     def __init__(self, *args):
-    #     xBpose_dim = xB_dim = 3
-    #     xF_dim = 2
-    #     zfi_dim = 2
+        self.xBpose_dim = xB_dim = 3
+        self.xF_dim = 2
+        self.zfi_dim = 2
         self.Feature = globals()["CartesianFeature"]
         self.Pose = globals()["Pose3D"]
         super().__init__( *args)

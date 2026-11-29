@@ -1,7 +1,7 @@
 from Localization import *
 import numpy as np
 from DifferentialDriveSimulatedRobot import *
-
+from Feature import CartesianFeature
 class DR_3DOFDifferentialDrive(Localization):
     """
     Dead Reckoning Localization for a Differential Drive Mobile Robot.
@@ -30,9 +30,22 @@ class DR_3DOFDifferentialDrive(Localization):
         :return xk: current robot pose estimate (:math:`x_k=[x_{k}~y_{k}~\psi_{k}]^T`)
         """
 
-        # TODO: to be completed by the student
-
-        pass
+        # Store previous state and input for Logging purposes
+        self.etak_1 = xk_1  # store previous state
+        self.uk = uk  # store input
+        pulsetoMeters = (2 * np.pi * self.wheelRadius) / self.robot.pulse_x_wheelTurns
+        dL = uk[0, 0] * pulsetoMeters  # distance traveled by the left wheel
+        dR = uk[1, 0] * pulsetoMeters  # distance traveled by the right wheel
+        d = (dL + dR) / 2
+        xk = np.zeros((6, 1))
+        xk[0, 0] = xk_1[0, 0] + d * np.cos(xk_1[2, 0])  # x position
+        xk[1, 0] = xk_1[1, 0] + d * np.sin(xk_1[2, 0])  # y position
+        xk[2, 0] = xk_1[2, 0] + (dR - dL) / self.wheelBase  # yaw angle
+        xk[2, 0] = (xk[2, 0] + np.pi) % (2 * np.pi) - np.pi  # wrap yaw angle to [-pi, pi]
+        xk[3, 0] = d / self.dt  # linear velocity
+        xk[4, 0] = 0.0  # lateral velocity
+        xk[5, 0] = (dR - dL) / (self.wheelBase * self.dt)  # angular velocity
+        return xk
 
     def GetInput(self):
         """
@@ -41,14 +54,14 @@ class DR_3DOFDifferentialDrive(Localization):
         :return: uk:  input vector (:math:`u_k=[n_L~n_R]^T`)
         """
 
-        # TODO: to be completed by the student
-
-        pass
+        zk, self.RK = self.robot.ReadEnoders() 
+        return zk 
 
 if __name__ == "__main__":
 
     # feature map. Position of 2 point features in the world frame.
-    M = [CartesianFeature(np.array([[-40, 5]]).T),
+    M = [
+           CartesianFeature(np.array([[-40, 5]]).T),
            CartesianFeature(np.array([[-5, 40]]).T),
            CartesianFeature(np.array([[-5, 25]]).T),
            CartesianFeature(np.array([[-3, 50]]).T),

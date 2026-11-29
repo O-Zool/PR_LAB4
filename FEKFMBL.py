@@ -3,6 +3,7 @@ from GFLocalization import *
 from MapFeature import *
 from EKF import *
 import math
+from blockarray import *
 
 class FEKFMBL(GFLocalization, MapFeature):
     """
@@ -63,7 +64,18 @@ class FEKFMBL(GFLocalization, MapFeature):
         :return: Joint stacked vector of the expected mesurement and feature observations
         """
 
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (DONE)
+        hm = self.hm(xk)
+        hf = self.hf(xk)
+
+        if hm is None and hf is None:
+            return None
+        elif hm is None:
+            h_mf = hf
+        elif hf is None:
+            h_mf = hm
+        else:
+            h_mf = np.vstack((hm, hf))
 
         return h_mf
 
@@ -77,9 +89,11 @@ class FEKFMBL(GFLocalization, MapFeature):
         :return: expected measruments.
         """
 
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (DONE)
+        # I just call it from the EKF 
+        
 
-        return _hm
+        return super().h(xk)
 
     def SquaredMahalanobisDistance(self, hfj, Pfj, zfi, Rfi):
         """
@@ -92,7 +106,11 @@ class FEKFMBL(GFLocalization, MapFeature):
         :return: Squared Mahalanobis distance between the expected feature observation :math:`hf_j` and the feature observation :math:`z_{f_i}`
         """
 
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (DONE)
+        vij = zfi-hfj   #Innovation  
+        sij = Pfj + Rfi #expected feature uncertainty + measurement noise
+        D2_ij = (vij.T @ np.linalg.inv (sij) @ vij)[0,0]
+
 
         return D2_ij
 
@@ -105,7 +123,8 @@ class FEKFMBL(GFLocalization, MapFeature):
         :param alpha: confidence level
         :return: bolean value indicating if the Mahalanobis distance is smaller than the threshold defined by the confidence level
         """
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (DOEN)
+        isCompatible = D2_ij <= scipy.stats.chi2.ppf(alpha, dof)    
 
         return isCompatible
 
@@ -124,7 +143,29 @@ class FEKFMBL(GFLocalization, MapFeature):
         :return: The vector of asociation hypothesis H
         """
 
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (DONE)
+        H=[]
+        for i in range (len(zf)): 
+            zfi= zf[i]
+            Rfi = Rf[i]
+            min_D2 = np.inf
+            best_Fj = None
+        # Compare observation i against all map features j
+            for j in range(len(self.M)):
+                hfj = hf[j]
+                Pfj = Phf[j]
+                D2_ij = self.SquaredMahalanobisDistance(hfj, Pfj, zfi, Rfi)
+
+                if D2_ij < min_D2:
+                    min_D2 = D2_ij
+                    best_Fj = j
+
+            # Check if the nearest neighbor passes the Chi-Squared compatibility gate
+            if best_Fj is not None and self.IndividualCompatibility(min_D2, dim, self.alpha):
+                H.append(best_Fj)
+            else:
+                H.append(None)
+        
 
         return H
 
@@ -148,8 +189,21 @@ class FEKFMBL(GFLocalization, MapFeature):
         :return: The vector of asociation hypothesis H
         """
 
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student(DONE)
+        # 1. Compute expected observations and covariances for all map features
+        hf = []
+        Phf = []
+        for j in range(len(self.M)):
+            hfj = self.hfj(xk, j)
+            Jhfj = self.Jhfjx(xk, j)
+            Pfj = Jhfj @ Pk @ Jhfj.T
 
+            hf.append(hfj)
+            Phf.append(Pfj)
+
+        # 2. Run ICNN to get full association list H (contains matched indices and None for outliers)
+        dim = zf[0].shape[0]  # integer dimension (2 for 2D features)
+        H = self.ICNN(hf, Phf, zf, Rf, dim)
         return H
 
     def Localize(self, xk_1, Pk_1):
@@ -163,7 +217,31 @@ class FEKFMBL(GFLocalization, MapFeature):
         :return xk, Pk: updated state vector and covariance matrix
         """
 
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student (DONE)
+        # EKF Prediction step
+        uk, Qk= self.GetInput()
+        xk_bar , Pk_bar = self.Prediction (uk, Qk, xk_1, Pk_1)
+        self.xk_bar= xk_bar 
+        self.Pk_bar= Pk_bar
+        # Get Measurement
+        zm, Rm, Hm, Vm = self.GetMeasurements()
+        # Get Features 
+        zf, Rf = self.GetFeatures()
+        # Data Association
+        self.H = []
+        if zf is not None and len(zf) > 0:
+            self.H = self.DataAssociation(xk_bar, Pk_bar, zf, Rf)
+        #Stach Measurement and feature
+        zk, Rk, Hk, Vk, self.znp, self.Rnp = self.StackMeasurementsAndFeatures(zm, Rm, Hm, Vm, zf, Rf, self.H)
+        #EKF Update step 
+
+        if zk.shape[0] > 0:
+            xk, Pk = self.Update(zk, Rk, xk_bar, Pk_bar, Hk, Vk)
+        else:
+            xk, Pk = xk_bar, Pk_bar
+
+        self.PlotUncertainty(zf, Rf)
+        self.Log(self.robot.xsk, xk, Pk, xk_bar, zk)
 
         return xk, Pk
 
@@ -188,9 +266,33 @@ class FEKFMBL(GFLocalization, MapFeature):
         :return: vector of joint measurement and feature observations :math:`z_k` and its covariance matrix :math:`R_k`
         """
 
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student(DOEN)
+        zp, Rp,Hp, Vp, self.znp, self.Rnp = self.SplitFeatures(zf, Rf, H)
 
-        return zk, Rk, Hk, Vk, znp, Rnp
+        state_dim = self.xk_bar.shape[0]
+        zk = np.zeros((0, 1))
+        Rk = np.zeros((0, 0))
+        Hk = np.zeros((0, state_dim))
+        Vk = np.zeros((0, 0))
+
+        # Stack direct measurements (e.g., compass)
+        if zm is not None and zm.shape[0] > 0:
+            zk = np.vstack((zk, zm))
+            Rk = scipy.linalg.block_diag(Rk, Rm)
+            Hk = np.vstack((Hk, Hm))
+            Vk = scipy.linalg.block_diag(Vk, Vm)
+
+        # Stack paired feature observations
+        if zp.shape[0] > 0:
+            zk = np.vstack((zk, zp))
+            Rk = scipy.linalg.block_diag(Rk, Rp)
+            Hk = np.vstack((Hk, self.Jhfx(self.xk_bar)))
+            Vk = scipy.linalg.block_diag(Vk, self.Jhfv(self.xk_bar))
+
+        if zk.shape[0] == 0:
+            return None, None, None, None, self.znp, self.Rnp
+
+        return zk, Rk, Hk, Vk, self.znp, self.Rnp
 
     def SplitFeatures(self, zf, Rf, H):
         """
@@ -205,9 +307,39 @@ class FEKFMBL(GFLocalization, MapFeature):
         :param H: hypothesis of feature associations
         :return: vector of paired feature observations :math:`z_p`, covariance matrix of paired feature observations :math:`R_p`, vector of non-paired feature observations :math:`z_{np}`, covariance matrix of non-paired feature observations :math:`R_{np}`.
         """
-        # TODO: To be completed by the student
+        # TODO: To be completed by the student(DONE)
+         # Initialize empty column vectors and block-diagonal covariance matrices
+        zp = np.zeros((0, 1))
+        Rp = np.zeros((0, 0))
+        znp = np.zeros((0, 1))
+        Rnp = np.zeros((0, 0))
 
-        return zp, Rp, Hp, Vp, znp, Rnp
+        # Store only valid paired map indices in self.H
+        self.H = []
+
+        if zf is not None and H is not None:
+            for i in range(len(H)):
+                # Handle both list-of-arrays and stacked (2*n, 1) array formats
+                if isinstance(zf, list):
+                    zfi = zf[i]
+                    Rfi = Rf[i]
+                else:
+                    idx = 2 * i
+                    zfi = zf[idx:idx+2, 0:1]
+                    Rfi = Rf[idx:idx+2, idx:idx+2]
+
+                if H[i] is not None:
+                    self.H.append(H[i])
+                    zp = np.vstack((zp, zfi))
+                    Rp = scipy.linalg.block_diag(Rp, Rfi)
+                else:
+                    znp = np.vstack((znp, zfi))
+                    Rnp = scipy.linalg.block_diag(Rnp, Rfi)
+        # Compute paired feature Jacobians Hp and Vp using the active hypothesis self.H
+        Hp = self.Jhfx(self.xk_bar)
+        Vp = self.Jhfv(self.xk_bar)
+
+        return zp, Rp,Hp,Vp, znp, Rnp
 
     def PlotFeatureObservationUncertainty(self, zf, Rf, color):  # plots the feature observation uncertainty ellipse
         """
@@ -246,7 +378,7 @@ class FEKFMBL(GFLocalization, MapFeature):
                                  [self.robot.xsk[1], NxF_Plot[1]], color+'-.')
             self.plt_zf_ellipse.append(plt_ellipse)
             self.plt_zf_line.append(plt_line)
-            #for j in range(len(self.M)): print("M[",j,"]=", self.M[j].ToCartesian().T)
+            for j in range(len(self.M)): print("M[",j,"]=", self.M[j].ToCartesian().T)
 
     def PlotExpectedFeaturesObservationsUncertainty(self):
         """
@@ -263,10 +395,10 @@ class FEKFMBL(GFLocalization, MapFeature):
             P_h_Fj = J @ self.Pk @ J.T # expected feature observation covariance in the B-Frame in the observation space
 
             Nhx_Fj = self.g(self.xk, h_Fj) # expected feature observation in the N-Frame in storage space
-            #Jx = self.Jgx(self.xk, h_Fj)
+            Jx = self.Jgx(self.xk, h_Fj)
             Jv = self.Jgv(self.xk, h_Fj)
 
-            #NP_Fj = Jx @ self.Pk @ Jx.T + Jv @ P_h_Fj @ Jv.T # expected feature observation covariance in the N-Frame in storage representation
+            NP_Fj = Jx @ self.Pk @ Jx.T + Jv @ P_h_Fj @ Jv.T # expected feature observation covariance in the N-Frame in storage representation
             NP_Fj = Jv @ P_h_Fj @ Jv.T  # expected feature observation covariance in the N-Frame in storage representation
 
             ellipse = GetEllipse(Nhx_Fj.ToCartesian(), Nhx_Fj.J_2c() @ NP_Fj @ Nhx_Fj.J_2c().T)
@@ -281,7 +413,7 @@ class FEKFMBL(GFLocalization, MapFeature):
 
         """
         # Plot Robot Ellipse
-        robot_ellipse = GetEllipse(self.robot.xsk, self._GetRobotPoseCovariance(self.Pk))
+        robot_ellipse = GetEllipse(self.robot.xsk, self.GetRobotPoseCovariance(self.Pk))
         self.plt_robotEllipse.set_data(robot_ellipse[0], robot_ellipse[1])  # update it
 
         # Plot Robot Trajectory

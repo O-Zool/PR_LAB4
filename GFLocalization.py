@@ -53,7 +53,7 @@ class GFLocalization(Localization,GaussianFilter):
 
         :return uk, Qk: input and covariance of the motion model
         """
-        pass
+        return self.uk , self.Qk 
 
     def GetMeasurements(self):  # get the measurements from the robot To be overidden by the child class
         """
@@ -69,7 +69,8 @@ class GFLocalization(Localization,GaussianFilter):
 
         :return: zk, Rk, Hk, Vk: observation vector and covariance of the observation noise. Hk is the Observation matrix and Vk is the noise observation matrix.
         """
-        pass
+        return self.zk, self.Rk, self.Hk, self.Vk 
+        
 
     def Localize(self, xk_1, Pk_1):
         """
@@ -80,9 +81,15 @@ class GFLocalization(Localization,GaussianFilter):
         :param Pk_1: previous covariance matrix
         :return xk, Pk: updated state vector and covariance matrix
         """
-
-        # TODO: To be implemented by the student
-
+        uk, Qk = self.GetInput()
+        xk_bar, Pk_bar = self.Prediction(uk, Qk, xk_1, Pk_1)  # Matches: def Prediction(self, uk, Qk, xk_1, Pk_1)
+        zk, Rk, Hk, Vk = self.GetMeasurements()
+        if zk is not None:
+            xk, Pk = self.Update(zk, Rk, xk_bar, Pk_bar, Hk, Vk)  # Matches: def Update(self, zk, Rk, xk_bar, Pk_bar, Hk, Vk)
+        else:
+            xk, Pk = xk_bar, Pk_bar
+        self.Log(self.robot.xsk, xk, Pk, xk_bar, zk)
+        self.PlotRobotUncertainty(xk, Pk)
         return xk, Pk
 
     def LocalizationLoop(self, x0, P0, usk):
