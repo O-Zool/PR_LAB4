@@ -13,10 +13,6 @@ class MBL_3DOFDDCtVelocityMM_2DCartesianFeatureOM(Cartesian2DMapFeature, FEKFMBL
     """
 
     def __init__(self, *args):
-        xBpose_dim =3
-        xB_dim = 6
-        xF_dim = 2
-        zfi_dim = 2
         self.Feature = globals()["CartesianFeature"]
         self.Pose = globals()["Pose3D"]
         super().__init__( *args)

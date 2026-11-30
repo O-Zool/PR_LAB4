@@ -1,6 +1,7 @@
 import numpy as np
 from Feature import *
 import DifferentialDriveSimulatedRobot
+import conversions
 
 class MapFeature:
     """
@@ -22,10 +23,11 @@ class MapFeature:
     Jacobians (:meth:`J_s2o` and :meth:`J_o2s`). By default, the observation representation is the same as the storage representation,
     but this behaviour may be overriden in child classes.
     """
-
+    angle_rows = []
     def __init__(self,*args):
 
         super().__init__(*args)
+
 
     def GetFeatures(self):
         """
@@ -53,6 +55,7 @@ class MapFeature:
         :return: vector in the observation representation
         """
         # TODO: To be implemented by the student(DONE)
+
 
         return v
 
@@ -157,6 +160,7 @@ class MapFeature:
             # Compute Jacobian J_{h_{Fj}} (shape: 2 x state_dim) and stack vertically
             Jhfx = np.vstack((Jhfx, self.Jhfjx(xk, Fj)))
 
+
         return Jhfx
 
     def Jhfv(self, xk):  # Jacobian wrt v of the observation function for a feature
@@ -248,6 +252,7 @@ class MapFeature:
         J_1bp = self.M[Fj].J_1boxplus(BxN)        #J_1 boxpuls 
         J_om = NxB.J_ominus()    #(3,3)
         Jhfjx= J_s2o @ J_1bp @ J_om
+        Jhfjx = np.hstack((Jhfjx, np.zeros((Jhfjx.shape[0], xk.shape[0] - 3))))  # Append zeros for the rest of the state vector
 
         return Jhfjx
 
@@ -273,7 +278,7 @@ class MapFeature:
         # TODO: To be implemented by the student (Done)
         NxB = Pose3D (xk [0:3])
         BxFj_s= self.o2s(BxFj)
-        NxFj= CartesianFeature(BxFj_s).boxplus (NxB)
+        NxFj= self.Feature(BxFj_s).boxplus (NxB)
 
 
         return NxFj
@@ -298,7 +303,8 @@ class MapFeature:
         # TODO: To be implemented by the student
         NxB = Pose3D (xk [0:3])
         BxFj_s = self.o2s(BxFj)
-        Jgx = CartesianFeature(BxFj_s).J_1boxplus (NxB)
+        Jgx = self.Feature(BxFj_s).J_1boxplus (NxB)
+        Jgx = np.hstack((Jgx, np.zeros((Jgx.shape[0], xk.shape[0] - 3))))  # Append zeros for the rest of the state vector
         return Jgx
 
     def Jgv(self, xk, BxFj):
@@ -317,7 +323,7 @@ class MapFeature:
         # TODO: To be implemented by the student (Done)
         NxB = Pose3D (xk [0:3])
         BxFj_s = self.o2s(BxFj)
-        Jgv = CartesianFeature(BxFj_s).J_2boxplus(NxB) @ self.J_o2s(BxFj)
+        Jgv = self.Feature(BxFj_s).J_2boxplus(NxB) @ self.J_o2s(BxFj)
         return Jgv
 
 
@@ -327,6 +333,7 @@ class Cartesian2DMapFeature(MapFeature):
     observing the feature and for its storage within the map. This class overrides the :meth:`GetFeatures` method to read
     the 2D Cartesian Features from the robot.
     """
+    angle_rows = []
 
     def GetFeatures(self):
         """
@@ -342,5 +349,92 @@ class Cartesian2DMapFeature(MapFeature):
         zf, Rf = self.robot.ReadXYFeatures()
 
         return zf, Rf
+
+
+class Cartesian2DStoredPolarObservedMapFeature(MapFeature):
+    """
+    This class inherits from the :class:`MapFeature` and implements a 2D Cartesian feature model for the MBL problem. The Cartesian coordinates are used for storing the feature within the map, while the Polar coordinates are used for observing the feature. This class overrides the :meth:`GetFeatures` method to read
+    the 2D Polar Features from the robot.
+    """
+    angle_rows = [1]
+    def GetFeatures(self):
+        """
+        Reads the Features observations from the sensors. For all features within the field of view of the sensor, the
+        method returns the list of robot-related poses and the covariance of their corresponding observation noise in **2D Polar coordinates**.
+
+        :return zk, Rk: list of Polar features observations in the B-Frame and the covariance of their corresponding observation noise:
+            * :math:`z_k=[^Bx_{F_i}^T \\cdots ^Bx_{F_j}^T \\cdots ^Bx_{F_k}^T]^T`
+            * :math:`R_k=block\\_diag([R_{F_i} \\cdots R_{F_j} \\cdots R_{F_k}])`
+
+        """
+        # TODO: To be implemented by the student
+        zf, Rf = self.robot.ReadPolarFeatures()
+
+        return zf, Rf
+
+    def s2o(self, v):
+        """
+        Conversion function from the storage representation (Cartesian) to the observation representation (Polar).
+        It converts a 2D Cartesian vector :math:`v=[x~y]^T` into a 2D Polar vector :math:`v=[\\rho~\\phi]^T`.
+
+        :param v: vector in the storage representation (Cartesian)
+        :return: vector in the observation representation (Polar)
+        """
+        return conversions.c2p(v)
+
+    def o2s(self, v):
+        """
+        Conversion function from the observation representation (Polar) to the storage representation (Cartesian).
+        It converts a 2D Polar vector :math:`v=[\\rho~\\phi]^T` into a 2D Cartesian vector :math:`v=[x~y]^T`.
+
+        :param v: vector in the observation representation (Polar)
+        :return: vector in the storage representation (Cartesian)
+        """
+        return conversions.p2c(v)
+   
+    def J_s2o(self, v):
+        """
+        Jacobian of the conversion function from the storage representation (Cartesian) to the observation representation (Polar).
+        It computes the Jacobian of the conversion function :meth:`s2o` at the point :math:`v=[x~y]^T`.
+
+        :param v: vector in the storage representation (Cartesian)
+        :return: Jacobian of the conversion function from the storage representation (Cartesian) to the observation representation (Polar)
+        """
+        return conversions.J_c2p(v)
+
+    def J_o2s(self, v):
+        """
+        Jacobian of the conversion function from the observation representation (Polar) to the storage representation (Cartesian).
+        It computes the Jacobian of the conversion function :meth:`o2s` at the point :math:`v=[\\rho~\\phi]^T`.
+
+        :param v: vector in the observation representation (Polar)
+        :return: Jacobian of the conversion function from the observation representation (Polar) to the storage representation (Cartesian)
+        """
+        return conversions.J_p2c(v)
+
+
+class PolarMapFeature(MapFeature):
+    """
+    This class inherits from the :class:`MapFeature` and implements a 2D Polar feature model for the MBL problem. The Polar coordinates are used for both,
+    observing the feature and for its storage within the map. This class overrides the :meth:`GetFeatures` method to read
+    the 2D Polar Features from the robot.
+    """
+    angle_rows = [1]
+
+    def __init__(self, M, *args):
+        M = [PolarFeature(np.asarray(m, dtype=float)) for m in M]
+        super().__init__(M, *args)
+
+    def GetFeatures(self):
+        """
+        Reads the Features observations from the sensors. For all features within the field of view of the sensor, the
+        method returns the list of robot-related poses and the covariance of their corresponding observation noise in **2D Polar coordinates**.
+
+        :return zk, Rk: list of Polar features observations in the B-Frame and the covariance of their corresponding observation noise:
+            * :math:`z_k=[^Bx_{F_i}^T \\cdots ^Bx_{F_j}^T \\cdots ^Bx_{F_k}^T]^T`
+            * :math:`R_k=block\\_diag([R_{F_i} \\cdots R_{F_j} \\cdots R_{F_k}])`
+
+        """
+        return self.robot.ReadPolarFeatures()
 
 

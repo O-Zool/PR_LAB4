@@ -4,6 +4,7 @@ from DR_3DOFDifferentialDrive import *
 from DifferentialDriveSimulatedRobot import *
 from Feature import CartesianFeature
 from Pose import Pose3D
+import conversions
 
 class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferentialDrive, EKF):
     """
@@ -32,11 +33,14 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
         self.t_1 = 0
         self.t = 0
         self.Dt = self.t - self.t_1
+        self.yaw_available = False  # Initialize yaw availability flag
         super().__init__(index, kSteps, robot, x0, P0, *args)
 
     def f(self, xk_1, uk):
         # TODO: To be completed by the student (Done)
         self.xk_bar = Pose3D(xk_1).oplus(Pose3D(uk))
+        if self.yaw_available:
+            self.xk_bar[2,0] = conversions.wrap_angle(self.xk_bar[2,0])  # Wrap the angle state to [-pi, pi]
         return self.xk_bar
         
         #xk_bar = DR_3DOFDifferentialDrive.Localize(self, xk_1, uk)
@@ -95,6 +99,7 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
         # TODO: To be completed by the student (Done)
 
         zk, Rk = self.robot.ReadCompass()
+        self.yaw_available = zk is not None  # Set to True if yaw measurement is available, False otherwise
 
         if zk is not None:
     

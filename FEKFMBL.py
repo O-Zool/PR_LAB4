@@ -109,12 +109,22 @@ class FEKFMBL(GFLocalization, MapFeature):
 
         # TODO: To be completed by the student (DONE)
         vij = zfi-hfj   #Innovation  
+        for r in self.angle_rows:
+            vij[r,0] = conversions.wrap_angle(vij[r,0])  # Wrap the angle innovation to [-pi, pi]
         sij = Pfj + Rfi #expected feature uncertainty + measurement noise
         D2_ij = (vij.T @ np.linalg.inv (sij) @ vij)[0,0]
 
 
         return D2_ij
 
+    def WrapInnovation(self, yk):
+        yk = super().WrapInnovation(yk)                       # compass/yaw row
+        start = yk.shape[0] - len(self.H) * self.zfi_dim      # rows used by measurements
+        for i in range(len(self.H)):
+            for r in self.angle_rows:
+                yk[start + i*self.zfi_dim + r, 0] = conversions.wrap_angle(yk[start + i*self.zfi_dim + r, 0])
+        return yk
+    
     def IndividualCompatibility(self, D2_ij, dof, alpha):
         """
         Computes the individual compatibility test for the squared Mahalanobis distance :math:`D^2_{ij}`. The test is performed using the Chi-Square distribution with :math:`dof` degrees of freedom and a significance level :math:`\\alpha`.

@@ -54,7 +54,7 @@ class DR_3DOFDifferentialDrive(Localization):
         :return: uk:  input vector (:math:`u_k=[n_L~n_R]^T`)
         """
 
-        zk, self.RK = self.robot.ReadEnoders() 
+        zk, self.RK = self.robot.ReadEncoders() 
         return zk 
 
 if __name__ == "__main__":

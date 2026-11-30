@@ -4,7 +4,9 @@ from Pose import *
 import scipy
 from roboticstoolbox.mobile.Animations import *
 import numpy as np
-from MapFeature import CartesianFeature
+from Feature import CartesianFeature, PolarFeature
+import conversions
+
 
 class DifferentialDriveSimulatedRobot(SimulatedRobot):
     """
@@ -164,12 +166,7 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
             zk = None
             Rk = None
         return zk, Rk
-
-        yaw = self.xsk + np.random.normal(0, self.v_yaw_std)  # compass reading
-        yaw = self.xsk[2, 0] + np.random(0, self.v_yaw_std)   #compass reading 
-        R_yaw = self.v_yaw_std ** 2  # covariance of the compass
-        return yaw, R_yaw
-
+    
     def ReadXYFeatures(self):
         """ Simulates 2D Cartesian feature readings in the robot B-Frame.
         :return zf, Rf: list of 2D Cartesian feature observations and list of 2x2 covariances
@@ -186,6 +183,30 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
                 BxFi = NxFi.boxplus(NxB.ominus())
 
                 if np.linalg.norm(BxFi) <= self.xy_max_range:
+                    noise = np.random.multivariate_normal(np.zeros(2), Rfi).reshape((2, 1))
+                    zf.append(BxFi + noise)
+                    Rf.append(Rfi)
+
+        return zf, Rf
+
+    def ReadPolarFeatures(self):
+        """ Simulates 2D Polar feature readings in the robot B-Frame.
+        :return zf, Rf: list of 2D Polar feature observations and list of 2x2 covariances
+        """
+        zf = []
+        Rf = []
+        if self.k % self.Polar2D_feature_reading_frequency == 0:
+            NxB = Pose3D(self.xsk[0:3])
+            Rfi = self.Rfp # covariance of a single Polar feature observation
+
+            for i in range(self.nf):
+                m = self.M[i]
+                if isinstance(m, CartesianFeature):
+                    BxFi = conversions.c2p(np.asarray(m.boxplus(NxB.ominus())))
+                else:
+                    BxFi = np.asarray(PolarFeature(np.asarray(m)).boxplus(NxB.ominus()))
+
+                if BxFi[0, 0] <= self.Polar2D_max_range:
                     noise = np.random.multivariate_normal(np.zeros(2), Rfi).reshape((2, 1))
                     zf.append(BxFi + noise)
                     Rf.append(Rfi)

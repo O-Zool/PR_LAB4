@@ -1,4 +1,3 @@
-from conversions import *
 from Pose import *
 import numpy as np
 from conversions import *
@@ -213,6 +212,85 @@ class CartesianFeature(Feature,np.ndarray):
         :return: Jacobian of the transformation
         """
         return np.eye(self.shape[0])
+
+
+class PolarFeature(Feature, np.ndarray):
+    """
+    Polar feature class. The class inherits from the :class:`Feature` class providing an implementation of its
+    interface for a Polar Feature, by implementing the :math:`\\boxplus` operator as well as its Jacobians. The
+    class also inherits from the ndarray numpy class allowing to be operated as a numpy ndarray.
+    """
+    def __new__(BxF, input_array):
+        """
+        Constructor of the class. It is called when the class is instantiated. It is required to extend the ndarry numpy class.
+
+        :param input_array: array used to initialize the class
+        :returns: the instance of a :class:`PolarFeature class object
+        """
+        assert input_array.shape == (2, 1), "PolarFeature must be of 2 DOF"
+
+        # Input array is an already formed ndarray instance
+        # We first cast to be our class type
+        obj = np.asarray(input_array).view(BxF)
+
+        BxF.feature = obj
+
+        super().__init__(BxF, obj)
+
+        # Finally, we must return the newly created object:
+        return obj
+
+    def boxplus(BxF, NxB):
+        rho, phi = BxF[0, 0], BxF[1, 0]
+        xB, yB, psiB = NxB[0, 0], NxB[1, 0], NxB[2, 0]
+        x = xB + rho * np.cos(psiB + phi)
+        y = yB + rho * np.sin(psiB + phi)
+        
+        return PolarFeature(np.array([[np.hypot(x, y)], [np.arctan2(y, x)]]))
+
+    def _Jc2p_at(BxF, NxB):
+        rho, phi = BxF[0, 0], BxF[1, 0]
+        x = NxB[0, 0] + rho * np.cos(NxB[2, 0] + phi)
+        y = NxB[1, 0] + rho * np.sin(NxB[2, 0] + phi)
+        r2 = x**2 + y**2
+        r = np.sqrt(r2)
+        return np.array([[x / r, y /r], [-y / r2, x / r2]])
+
+    def J_1boxplus(BxF, NxB):
+        rho, phi, psi = BxF[0, 0], BxF[1, 0], NxB[2, 0]
+        J_c = np.array([[1, 0, -rho * np.sin(psi + phi)], [0, 1, rho * np.cos(psi + phi)]])
+        return BxF._Jc2p_at(NxB)@ J_c
+
+    def J_2boxplus(BxF, NxB):
+        rho, phi, psi = BxF[0, 0], BxF[1, 0], NxB[2, 0]
+        J_c = np.array([[np.cos(psi + phi), -rho * np.sin(psi + phi)], [np.sin(psi + phi), rho * np.cos(psi + phi)]])
+        return BxF._Jc2p_at(NxB) @ J_c
+
+    def ToCartesian(self):
+        """
+        Translates from its internal representation to the representation used for plotting.
+
+        :return: Feature in Cartesian Coordinates
+        """
+        r = self[0, 0]
+        theta = self[1, 0]
+        x = r * np.cos(theta)
+        y = r * np.sin(theta)
+        return CartesianFeature(np.array([[x], [y]]))
+
+    def J_2c(self):
+        """
+        Jacobian of the ToCartesian method. Required for plotting non Cartesian features.
+
+        :return: Jacobian of the transformation
+        """
+        r = self[0, 0]
+        theta = self[1, 0]
+        J = np.array([
+            [np.cos(theta), -r * np.sin(theta)],
+            [np.sin(theta), r * np.cos(theta)]
+        ])
+        return J
 
 if __name__ == '__main__':
 

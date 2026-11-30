@@ -1,8 +1,7 @@
 from GaussianFilter import *
 import numpy as np
+import conversions
 
-def wrap_angle(a):
-    return (a + np.pi) % (2 * np.pi) - np.pi
 
 class EKF(GaussianFilter):
     """
@@ -50,6 +49,16 @@ class EKF(GaussianFilter):
         """
         return self.Jfw # return the identity matrix as a default implementation
         
+    def WrapInnovation(self, yk):
+        """
+        Wraps the innovation vector to the correct range. **Method to be overwritten by the child class**.
+
+        :param yk: innovation vector
+        :return: wrapped innovation vector
+        """
+        if getattr(self, 'yaw_available', False):
+            yk[0, 0] = conversions.wrap_angle(yk[0, 0])  # Wrap the angle innovation to [-pi, pi]
+        return yk  # return the innovation vector as a default implementation
 
     def h(self, xk):  # observation model
         """
@@ -129,8 +138,7 @@ class EKF(GaussianFilter):
         # 1. Innovation (residual) between actual measurement and expected measurement: yk = zk - h(xk_bar)
         yk = self.zk - self.h(self.xk_bar)
 
-        if self.zm_available:
-            yk[0, 0] = wrap_angle(yk[0, 0])  # Wrap the angle innovation to [-pi, pi]
+        yk = self.WrapInnovation(yk)  # Wrap the innovation vector to the correct range if necessary
 
         
         # 2. Innovation covariance: Sk = Hk * Pk_bar * Hk^T + Vk * Rk * Vk^T
@@ -141,7 +149,7 @@ class EKF(GaussianFilter):
         
         # 4. Update state mean: xk = xk_bar + Kk * yk
         xk = xk_bar + Kk @ yk
-        xk[2, 0] = wrap_angle(xk[2, 0])  # Wrap the angle state to [-pi, pi]
+        xk[2, 0] = conversions.wrap_angle(xk[2, 0])  # Wrap the angle state to [-pi, pi]
         # 5. Update covariance matrix: Pk = (I - Kk * Hk) * Pk_bar
         I = np.eye(self.Pk_bar.shape[0])
         Pk = (I - Kk @ Hk) @ Pk_bar

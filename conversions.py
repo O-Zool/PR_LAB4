@@ -9,8 +9,8 @@ def v2v(v):
     :param v: input vector
     :return: output vector
     """
-
-    pass
+    return v
+    
 
 def J_v2v(v):
     """
@@ -19,7 +19,7 @@ def J_v2v(v):
     :param v: input vector
     :return: Identity matrix of the same dimensionality as the input vector.
     """
-    pass
+    return np.eye(len(v))
 
 def p2c(p):  # polar to cartesian conversion
     """
@@ -33,8 +33,10 @@ def p2c(p):  # polar to cartesian conversion
     :param p: point in polar coordinates
     :return: point in cartesian coordinates
     """
-
-    pass
+    rho, theta = p[0, 0], p[1, 0]
+    x = rho * np.cos(theta)
+    y = rho * np.sin(theta)
+    return np.array([[x], [y]])
 
 
 def J_p2c(p):  # polar to cartesian conversion
@@ -48,8 +50,10 @@ def J_p2c(p):  # polar to cartesian conversion
     :param p: linearization point in polar coordinates
     :return: Jacobian matrix :math:`J_{p2c}` (eq. :eq:`eq-Jp2c`)
     """
-
-    pass
+    rho, theta = p[0, 0], p[1, 0]
+    J = np.array([[np.cos(theta), -rho * np.sin(theta)],
+                  [np.sin(theta), rho * np.cos(theta)]])
+    return J
 
 
 def c2p(c):  # cartesian to spherical conversion
@@ -64,8 +68,10 @@ def c2p(c):  # cartesian to spherical conversion
     :param c: point in cartesian coordinates
     :return: point in polar coordinates
     """
-
-    pass
+    x, y = c[0, 0], c[1, 0]
+    rho = np.sqrt(x**2 + y**2)
+    theta = np.arctan2(y, x)
+    return np.array([[rho], [theta]])
 
 
 def J_c2p(c):  # cartesian to spherical conversion
@@ -79,8 +85,10 @@ def J_c2p(c):  # cartesian to spherical conversion
     :param c: point in cartesian coordinates
     :return: Jacobian matrix :math:`J_{c2p}` (eq. :eq:`eq-Jc2p`)
     """
-
-    pass
+    x, y = c[0, 0], c[1, 0]
+    J = np.array([[x / np.sqrt(x**2 + y**2), y / np.sqrt(x**2 + y**2)],
+                  [-y / (x**2 + y**2), x / (x**2 + y**2)]])
+    return J
 
 
 def s2c(s):  # spherical to cartesian conversion
@@ -100,8 +108,11 @@ def s2c(s):  # spherical to cartesian conversion
     :param s: point in spherical coordinates
     :return: point in cartesian coordinates
     """
-
-    pass
+    rho, theta, phi = s[0, 0], s[1, 0], s[2, 0]
+    x = rho * np.sin(theta) * np.cos(phi)
+    y = rho * np.sin(theta) * np.sin(phi)
+    z = rho * np.cos(theta)
+    return np.array([[x], [y], [z]])
 
 
 def J_s2c( s):  # spherical to cartesian conversion
@@ -115,8 +126,11 @@ def J_s2c( s):  # spherical to cartesian conversion
     :param s: linearization point in spherical coordinates
     :return: Jacobian matrix :math:`J_{s2c}` (eq. :eq:`eq-Js2c`)
     """
-
-    pass
+    rho, theta, phi = s[0, 0], s[1, 0], s[2, 0]
+    J = np.array([[np.sin(theta) * np.cos(phi), rho * np.cos(theta) * np.cos(phi), -rho * np.sin(theta) * np.sin(phi)],
+                  [np.sin(theta) * np.sin(phi), rho * np.cos(theta) * np.sin(phi), rho * np.sin(theta) * np.cos(phi)],
+                  [np.cos(theta), -rho * np.sin(theta), 0]])
+    return J
 
 
 def c2s(c):  # cartesian to spherical conversion
@@ -132,7 +146,11 @@ def c2s(c):  # cartesian to spherical conversion
     :return: point in spherical coordinates
     """
 
-    pass
+    x, y, z = c[0, 0], c[1, 0], c[2, 0]
+    rho = np.sqrt(x**2 + y**2 + z**2)
+    theta = np.arctan2(np.sqrt(x**2 + y**2), z)
+    phi = np.arctan2(y, x)
+    return np.array([[rho], [theta], [phi]])
 
 
 def J_c2s(c):  # cartesian to spherical conversion
@@ -146,8 +164,16 @@ def J_c2s(c):  # cartesian to spherical conversion
     :param c: linearization point in cartesian coordinates
     :return: Jacobian matrix :math:`J_{c2s}` (eq. :eq:`eq-Jc2s`)
     """
+    x, y, z = c[0, 0], c[1, 0], c[2, 0]
+    rho = np.sqrt(x**2 + y**2 + z**2)
+    r = np.sqrt(x**2 + y**2)
+    J = np.array([[x / rho, y / rho, z / rho],
+                  [x * z / (r**2 * rho), y * z / (r**2 * rho), -r / rho**2],
+                  [-y / r**2, x / r**2, 0]])
+    return J
 
-    pass
+def wrap_angle(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
 
 
 
