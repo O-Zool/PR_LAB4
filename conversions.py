@@ -168,7 +168,7 @@ def J_c2s(c):  # cartesian to spherical conversion
     rho = np.sqrt(x**2 + y**2 + z**2)
     r = np.sqrt(x**2 + y**2)
     J = np.array([[x / rho, y / rho, z / rho],
-                  [x * z / (r**2 * rho), y * z / (r**2 * rho), -r / rho**2],
+                  [x * z / (r * rho**2), y * z / (r * rho**2), -r / rho**2],
                   [-y / r**2, x / r**2, 0]])
     return J
 
